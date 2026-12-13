@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CyberTrack: Quiz &amp; Progress</title>
+<meta name="claude:search" content="A cybersecurity practice quiz and progress tracker. Take short quizzes on networking, Linux, web security, cryptography, threats and security concepts, then see accuracy per topic, quiz history and a daily practice streak. Similar to a TryHackMe pre-security revision tool.">
+<style>
+:root{--bg:#fff;--fg:#16181d;--card:#f3f4f6;--mut:#6b7280;--acc:#1d4ed8;--good:#15803d;--bad:#b91c1c;--bd:#d9dce1;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--fg:#ecedf0;--card:#1c2027;--mut:#9aa1ad;--acc:#6d9bff;--bd:#2d333d;}}
+:root[data-theme="dark"]{--bg:#12151a;--fg:#ecedf0;--card:#1c2027;--mut:#9aa1ad;--acc:#6d9bff;--bd:#2d333d;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.4}
+.w{max-width:560px;margin:0 auto;padding:18px 16px 48px}
+h1{font-size:1.25rem;margin:0}.sub{color:var(--mut);font-size:.85rem;margin:2px 0 14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tabs button,.btn{border:1px solid var(--bd);background:transparent;color:var(--fg);padding:9px 14px;border-radius:8px;font-size:.92rem;cursor:pointer}
+.tabs button.on,.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs button{flex:1}
+.card{background:var(--card);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font-size:.95rem;margin:6px 0 12px}
+.opt{display:block;width:100%;text-align:left;padding:10px 12px;margin:7px 0;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);font-size:.95rem;cursor:pointer}
+.opt.c{border-color:var(--good);background:rgba(21,128,61,.14)}.opt.x{border-color:var(--bad);background:rgba(185,28,28,.14)}
+.exp{color:var(--mut);font-size:.85rem;margin-top:8px}
+.bar{height:9px;border-radius:5px;background:var(--bd);overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--acc)}
+.row{display:flex;justify-content:space-between;font-size:.9rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stats div{background:var(--card);border-radius:10px;padding:10px;text-align:center}.stats b{display:block;font-size:1.3rem}.stats span{font-size:.75rem;color:var(--mut)}
+.big{font-size:2rem;font-weight:700}.hist{font-size:.85rem;color:var(--mut)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>CyberTrack</h1>
+<div class="sub">Quick quizzes. Honest progress. Come back often.</div>
+<div class="tabs"><button id="tq" class="on">Quiz</button><button id="tp">Progress</button></div>
+
+<div id="vq">
+ <div id="setup" class="card">
+  <label>Topic</label><select id="topic"></select>
+  <button class="btn p" id="start">Start quiz</button>
+ </div>
+ <div id="play" class="card hide"></div>
+</div>
+
+<div id="vp" class="hide">
+ <div class="stats"><div><b id="s1">0</b><span>Quizzes</span></div><div><b id="s2">0%</b><span>Accuracy</span></div><div><b id="s3">0</b><span>Day streak</span></div></div>
+ <div class="card"><b>By topic</b><div id="bt" style="margin-top:10px"></div><div id="weak" class="exp"></div></div>
+ <div class="card"><b>Recent quizzes</b><div id="hist" class="hist" style="margin-top:8px"></div></div>
+ <button class="btn" id="reset">Reset all progress</button>
+</div>
+</div>
+
+<script>
+var BANK=[
+["Networking","Which OSI layer does IP operate at?",["Network","Physical","Data Link","Transport"],"IP addressing and routing happen at Layer 3, the Network layer."],
+["Networking","Which protocol translates domain names into IP addresses?",["DNS","DHCP","ARP","FTP"],"DNS maps names like example.com to IP addresses."],
+["Networking","What is the default port for HTTPS?",["443","80","21","22"],"HTTPS uses 443. HTTP uses 80, FTP 21, SSH 22."],
+["Networking","What does ARP do?",["Maps IP addresses to MAC addresses","Encrypts traffic","Assigns IP addresses","Routes packets between networks"],"ARP finds the MAC address that belongs to an IP on the local network."],
+["Networking","Which protocol is connection-oriented and reliable?",["TCP","UDP","ICMP","ARP"],"TCP sets up a connection and guarantees delivery and order."],
+["Linux","Which command lists files in a directory?",["ls","cd","pwd","cat"],"ls lists directory contents."],
+["Linux","What does chmod do?",["Changes file permissions","Changes file owner","Deletes a file","Searches inside files"],"chmod modifies read, write and execute permissions."],
+["Linux","Which command prints the current working directory?",["pwd","whoami","ls","echo"],"pwd means print working directory."],
+["Linux","What does cat file.txt do?",["Prints the file contents","Deletes the file","Compresses the file","Copies the file"],"cat outputs a file’s contents to the terminal."],
+["Linux","Which command searches for text patterns inside files?",["grep","find","ping","tar"],"grep searches text. find searches for files by name or attributes."],
+["Web Security","Which HTTP method is normally used to submit form data?",["POST","GET","HEAD","TRACE"],"POST sends data in the request body."],
+["Web Security","SQL injection exploits what?",["Unsanitised input used in database queries","Weak Wi-Fi passwords","Open ports","Old browsers"],"Untrusted input gets run as part of an SQL query."],
+["Web Security","What does XSS stand for?",["Cross-Site Scripting","Extended Style Sheets","Cross-Server Sync","XML Secure Socket"],"XSS lets attackers run scripts in other users’ browsers."],
+["Web Security","What does HTTP status 404 mean?",["Not found","Server error","Forbidden","Redirect"],"404 means the resource was not found."],
+["Web Security","Which cookie flag stops JavaScript from reading the cookie?",["HttpOnly","Secure","SameSite","Path"],"HttpOnly blocks script access, which limits cookie theft via XSS."],
+["Cryptography","Which of these is symmetric encryption?",["AES","RSA","ECC","Diffie-Hellman"],"AES uses the same key to encrypt and decrypt."],
+["Cryptography","A cryptographic hash function is...",["One-way","Reversible","Used for key exchange","The same as encryption"],"Hashes cannot practically be reversed to get the input."],
+["Cryptography","What does a digital signature provide?",["Authenticity and integrity","Confidentiality only","Compression","Anonymity"],"It proves who signed it and that it was not altered."],
+["Cryptography","Which hash algorithm is considered broken for security use?",["MD5","SHA-256","SHA-3","SHA-512"],"MD5 has known collision attacks."],
+["Cryptography","Which key decrypts a message encrypted with your public key?",["Your private key","Your public key","A session key","A hash"],"Only the private key matches the public key."],
+["Threats","Phishing is...",["Tricking people into revealing information","Encrypting files for ransom","Flooding a server","Cracking hashes offline"],"Phishing is social engineering, often by fake emails or sites."],
+["Threats","What does ransomware do?",["Encrypts files and demands payment","Silently steals passwords","Blocks adverts","Spreads only by USB"],"It locks your data until a ransom is paid."],
+["Threats","The goal of a DDoS attack is to...",["Make a service unavailable","Steal data","Escalate privileges","Install a keylogger"],"Massive traffic overwhelms the target."],
+["Threats","In a man-in-the-middle attack, the attacker...",["Intercepts communication between two parties","Crashes the server","Guesses passwords","Wipes the disk"],"They sit between sender and receiver, reading or altering traffic."],
+["Threats","A brute-force attack is...",["Systematically guessing credentials","Exploiting a zero-day","Tailgating into a building","Phoning staff for passwords"],"It tries many combinations until one works."],
+["Concepts","What does the CIA triad stand for?",["Confidentiality, Integrity, Availability","Control, Identity, Access","Cyber, Intelligence, Analysis","Cryptography, Integrity, Authentication"],"The three core goals of information security."],
+["Concepts","The principle of least privilege means...",["Give users only the access they need","Give admins access to everything","Share accounts to save time","Turn off logging"],"Limiting access limits the damage from mistakes or compromise."],
+["Concepts","What does MFA stand for?",["Multi-Factor Authentication","Managed Firewall Access","Main File Archive","Multiple Frame Analysis"],"Two or more proofs of identity, such as password plus a code."],
+["Concepts","A vulnerability is...",["A weakness that can be exploited","The tool used to attack","A firewall rule","A strong password"],"The exploit is what uses the weakness."],
+["Concepts","What is a firewall mainly for?",["Filtering network traffic by rules","Encrypting disks","Backing up data","Scanning only emails"],"It allows or blocks traffic based on rules."]
+];
+var K="cybertrack-v1",st=load();
+function load(){try{var d=JSON.parse(localStorage.getItem(K));if(d&&d.h)return d}catch(e){}return{h:[]}}
+function save(){try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}
+function $(i){return document.getElementById(i)}
+var topics=[];BANK.forEach(function(b){if(topics.indexOf(b[0])<0)topics.push(b[0])});
+var sel=$("topic");sel.innerHTML='<option value="All">Mixed (10 questions)</option>'+topics.map(function(t){return'<option>'+t+'</option>'}).join("");
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+var run=null;
+$("start").onclick=function(){
+ var t=sel.value,pool=BANK.filter(function(b){return t=="All"||b[0]==t});
+ run={t:t,qs:shuffle(pool).slice(0,10),i:0,ok:0,by:{}};
+ $("setup").classList.add("hide");$("play").classList.remove("hide");ask();
+};
+function ask(){
+ var q=run.qs[run.i],opts=shuffle(q[2]),el=$("play");
+ el.innerHTML='<div class="exp">Question '+(run.i+1)+' of '+run.qs.length+' · '+q[0]+'</div><p><b>'+q[1]+'</b></p><div id="o"></div><div id="f"></div>';
+ opts.forEach(function(o){var b=document.createElement("button");b.className="opt";b.textContent=o;b.onclick=function(){pick(b,o===q[2][0],q,opts)};$("o").appendChild(b)});
+}
+function pick(btn,right,q,opts){
+ var bs=document.querySelectorAll("#o .opt");
+ bs.forEach(function(b){b.disabled=true;if(b.textContent===q[2][0])b.classList.add("c")});
+ if(!right)btn.classList.add("x");
+ var m=run.by[q[0]]||(run.by[q[0]]={c:0,t:0});m.t++;if(right){m.c++;run.ok++}
+ $("f").innerHTML='<div class="exp">'+(right?"Correct. ":"Not quite. ")+q[3]+'</div><br><button class="btn p" id="nx">'+(run.i+1<run.qs.length?"Next":"Finish")+'</button>';
+ $("nx").onclick=function(){run.i++;run.i<run.qs.length?ask():finish()};
+}
+function finish(){
+ var n=run.qs.length,pc=Math.round(run.ok/n*100);
+ st.h.push({d:new Date().toISOString(),t:run.t,s:run.ok,n:n,by:run.by});save();
+ $("play").innerHTML='<div class="big">'+run.ok+' / '+n+'</div><p>'+pc+'% · '+(pc>=80?"Solid. Move to harder material.":pc>=50?"Getting there. Review the ones you missed.":"Revise this topic, then retake it.")+'</p><button class="btn p" id="again">New quiz</button> <button class="btn" id="seep">See progress</button>';
+ $("again").onclick=function(){$("play").classList.add("hide");$("setup").classList.remove("hide")};
+ $("seep").onclick=function(){tab("p")};
+}
+function tab(w){
+ $("vq").classList.toggle("hide",w!=="q");$("vp").classList.toggle("hide",w!=="p");
+ $("tq").classList.toggle("on",w==="q");$("tp").classList.toggle("on",w==="p");
+ if(w==="p")prog();
+}
+$("tq").onclick=function(){tab("q")};$("tp").onclick=function(){tab("p")};
+function streak(){
+ var days={};st.h.forEach(function(r){days[r.d.slice(0,10)]=1});
+ var c=0,d=new Date();
+ if(!days[d.toISOString().slice(0,10)])d.setDate(d.getDate()-1);
+ while(days[d.toISOString().slice(0,10)]){c++;d.setDate(d.getDate()-1)}
+ return c;
+}
+function prog(){
+ var tot=0,ok=0,by={};
+ st.h.forEach(function(r){tot+=r.n;ok+=r.s;for(var k in r.by){var m=by[k]||(by[k]={c:0,t:0});m.c+=r.by[k].c;m.t+=r.by[k].t}});
+ $("s1").textContent=st.h.length;$("s2").textContent=tot?Math.round(ok/tot*100)+"%":"0%";$("s3").textContent=streak();
+ var h="",low=null,lv=101;
+ topics.forEach(function(t){var m=by[t],p=m?Math.round(m.c/m.t*100):0;
+  h+='<div class="row"><span>'+t+'</span><span>'+(m?p+"% ("+m.t+" answered)":"not started")+'</span></div><div class="bar"><i style="width:'+p+'%"></i></div>';
+  if(m&&m.t>=3&&p<lv){lv=p;low=t}});
+ $("bt").innerHTML=h;
+ $("weak").textContent=low?"Weakest topic so far: "+low+" ("+lv+"%). Quiz this next.":"Take a few quizzes to see your weakest topic.";
+ $("hist").innerHTML=st.h.length?st.h.slice(-10).reverse().map(function(r){return new Date(r.d).toLocaleDateString()+" · "+r.t+" · "+r.s+"/"+r.n}).join("<br>"):"No quizzes yet.";
+}
+$("reset").onclick=function(){if(this.dataset.s){st={h:[]};save();prog();this.textContent="Reset all progress";this.dataset.s=""}else{this.dataset.s="1";this.textContent="Tap again to confirm reset"}};
+</script>
+</body>
+</html>
